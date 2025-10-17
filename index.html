@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Math</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --background-color: #362419;
+            --primary-text-color: #F2E8DF;
+            --primary-color: #A9B594; /* Soft Light Green */
+            --secondary-color: #E8C8C8; /* Soft Pink */
+            --border-color: #D9C8B8; /* Light Brown */
+            --correct-color: #86A369; /* Muted Green */
+            --incorrect-color: #D58B8B; /* Soft Red/Pink */
+            --dark-text: #362419;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            background-color: var(--background-color);
+            color: var(--primary-text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: var(--background-color);
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            padding: 40px;
+        }
+
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: var(--primary-text-color);
+        }
+
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: var(--primary-color);
+            color: var(--dark-text);
+            border: 2px solid transparent;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            text-decoration: none;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+
+        .button:hover {
+            background-color: transparent;
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .button.secondary {
+            background-color: var(--secondary-color);
+            color: var(--dark-text);
+        }
+
+        .button.secondary:hover {
+            background-color: transparent;
+            color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+
+        .button.small {
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        /* Setup View */
+        #setup-view .form-group {
+            margin-bottom: 24px;
+        }
+
+        #setup-view label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        #setup-view select, #setup-view input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            background-color: var(--background-color);
+            color: var(--primary-text-color);
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        #setup-view .timer-options {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        #time-limit-input {
+            display: none;
+        }
+
+        #setup-view .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 32px;
+        }
+
+        /* Game View */
+        #game-view .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            gap: 20px;
+        }
+
+        #game-view .timer, #game-view .score {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .progress-container {
+            width: 50%;
+            height: 10px;
+            background-color: var(--dark-text);
+            border-radius: 5px;
+            flex-grow: 1;
+            margin: 0 20px;
+        }
+
+        #overall-progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--primary-color);
+            border-radius: 5px;
+            transition: width 0.5s;
+        }
+
+        .question-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
+        }
+
+        .card {
+            background: #453227;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            position: relative;
+            transition: background-color 0.3s;
+        }
+
+        .card.answered {
+            background-color: #2A1C13;
+        }
+
+        .card .question {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .card input {
+            width: 80%;
+            padding: 8px;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 18px;
+            transition: border-color 0.3s;
+            background-color: var(--background-color);
+            color: var(--primary-text-color);
+        }
+
+        .card input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        .progress-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 5px;
+            background-color: var(--primary-color);
+            width: 100%;
+            transition: width 0.5s linear;
+        }
+        
+        
+        .card input.correct {
+            animation: correct-flash 0.5s;
+        }
+
+        .card input.incorrect {
+            animation: incorrect-flash 0.5s, shake 0.5s;
+        }
+
+        @keyframes correct-flash {
+            0%, 100% { border-color: var(--correct-color); }
+            50% { border-color: var(--correct-color); background-color: #4A5C3A; }
+        }
+
+        @keyframes incorrect-flash {
+            0%, 100% { border-color: var(--incorrect-color); }
+            50% { border-color: var(--incorrect-color); background-color: #634141; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .confetti {
+            position: absolute;
+            top: -10px;
+            width: 10px;
+            height: 10px;
+            opacity: 0.8;
+            animation: fall linear;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(100vh);
+                opacity: 0;
+            }
+        }
+
+        /* History View */
+        #history-view ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        #history-view li {
+            background: #453227;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Setup View -->
+        <div id="setup-view" class="view active">
+            <h1>Math Practice</h1>
+            <div class="form-group">
+                <label for="operation">Operation</label>
+                <select id="operation">
+                    <option value="multiplication">Multiplication</option>
+                    <option value="addition">Addition</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sub-category">Category</label>
+                <select id="sub-category">
+                    <!-- Options will be populated by JS -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Timer</label>
+                <div class="timer-options">
+                    <select id="timer-type">
+                        <option value="none">No time limit</option>
+                        <option value="per-question">Per-question time limit</option>
+                    </select>
+                    <div id="time-limit-input">
+                        <input type="number" id="time-limit" value="15" min="1">
+                        <span>seconds</span>
+                    </div>
+                </div>
+            </div>
+            <div class="nav-buttons">
+                <a href="#" id="history-link" class="button secondary">View History</a>
+                <button id="start-game" class="button">Start Game</button>
+            </div>
+        </div>
+
+        <!-- Game View -->
+        <div id="game-view" class="view">
+            <div class="game-header">
+                <div class="timer" id="session-timer">00:00</div>
+                <div class="progress-container">
+                    <div id="overall-progress-bar"></div>
+                </div>
+                <div class="score" id="game-score"></div>
+                <button id="quit-game" class="button secondary small">Quit</button>
+            </div>
+            <div class="question-grid" id="question-grid">
+                <!-- Questions will be populated by JS -->
+            </div>
+            <div id="game-summary" style="display: none; text-align: center; margin-top: 24px;">
+                <h2>Game Over!</h2>
+                <p id="summary-message"></p>
+                <button id="play-again" class="button">Play Again</button>
+            </div>
+        </div>
+
+        <!-- History View -->
+        <div id="history-view" class="view">
+            <h1>Game History</h1>
+            <ul id="history-list">
+                <!-- History will be populated by JS -->
+            </ul>
+            <button id="back-to-setup" class="button">Back to Setup</button>
+        </div>
+    </div>
+
+    <script>
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const views = {
+                setup: document.getElementById('setup-view'),
+                game: document.getElementById('game-view'),
+                history: document.getElementById('history-view'),
+            };
+
+            const buttons = {
+                startGame: document.getElementById('start-game'),
+                historyLink: document.getElementById('history-link'),
+                playAgain: document.getElementById('play-again'),
+                backToSetup: document.getElementById('back-to-setup'),
+                quitGame: document.getElementById('quit-game'),
+            };
+
+            const setup = {
+                operation: document.getElementById('operation'),
+                subCategory: document.getElementById('sub-category'),
+                timerType: document.getElementById('timer-type'),
+                timeLimitInput: document.getElementById('time-limit-input'),
+                timeLimit: document.getElementById('time-limit'),
+            };
+
+            const categories = {
+                multiplication: ['Times Tables: 2s', 'Times Tables: 3s', 'Times Tables: 4s', 'Times Tables: 5s', 'Times Tables: 6s', 'Times Tables: 7s', 'Times Tables: 8s', 'Times Tables: 9s', 'Times Tables: 10s', 'Times Tables: 11s', 'Times Tables: 12s'],
+                addition: ['Single Digit', 'Double Digit'],
+            };
+
+            function showView(viewName) {
+                Object.values(views).forEach(view => view.classList.remove('active'));
+                views[viewName].classList.add('active');
+            }
+
+            function updateSubCategories() {
+                const selectedOperation = setup.operation.value;
+                setup.subCategory.innerHTML = '';
+                categories[selectedOperation].forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat;
+                    setup.subCategory.appendChild(option);
+                });
+            }
+
+            setup.operation.addEventListener('change', updateSubCategories);
+            
+            setup.timerType.addEventListener('change', () => {
+                if (setup.timerType.value === 'per-question') {
+                    setup.timeLimitInput.style.display = 'block';
+                } else {
+                    setup.timeLimitInput.style.display = 'none';
+                }
+            });
+
+            let gameState = {};
+
+            function generateQuestions() {
+                const operation = setup.operation.value;
+                const category = setup.subCategory.value;
+                const questions = [];
+                const numQuestions = 20;
+
+                for (let i = 0; i < numQuestions; i++) {
+                    let num1, num2, question, answer;
+
+                    if (operation === 'multiplication') {
+                        const table = parseInt(category.match(/\d+/)[0]);
+                        num1 = table;
+                        num2 = Math.floor(Math.random() * 12) + 1;
+                        question = `${num1} &times; ${num2}`;
+                        answer = num1 * num2;
+                    } else if (operation === 'addition') {
+                        if (category === 'Single Digit') {
+                            num1 = Math.floor(Math.random() * 10);
+                            num2 = Math.floor(Math.random() * 10);
+                        } else { // Double Digit
+                            num1 = Math.floor(Math.random() * 90) + 10;
+                            num2 = Math.floor(Math.random() * 90) + 10;
+                        }
+                        question = `${num1} + ${num2}`;
+                        answer = num1 + num2;
+                    }
+                    questions.push({ question, answer });
+                }
+                return questions;
+            }
+
+            function startGame() {
+                const questions = generateQuestions();
+                gameState = {
+                    questions,
+                    answers: Array(questions.length).fill(null),
+                    currentIndex: 0,
+                    score: 0,
+                    startTime: new Date(),
+                    sessionTimer: null,
+                    questionTimer: null,
+                    timeLimit: setup.timerType.value === 'per-question' ? parseInt(setup.timeLimit.value) : null,
+                };
+
+                document.getElementById('game-summary').style.display = 'none';
+                document.getElementById('question-grid').innerHTML = '';
+
+                questions.forEach((q, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <div class="question">${q.question}</div>
+                        <input type="number" data-index="${index}">
+                        <div class="progress-bar"></div>
+                    `;
+                    document.getElementById('question-grid').appendChild(card);
+                });
+
+                updateProgress();
+                startSessionTimer();
+                showView('game');
+                focusQuestion(0);
+                saveState();
+            }
+
+            function focusQuestion(index) {
+                console.log('focusQuestion called with index:', index);
+                if (gameState.questionTimer) {
+                    clearInterval(gameState.questionTimer);
+                }
+
+                if (index >= gameState.questions.length) {
+                    console.log('End game condition met');
+                    endGame();
+                    return;
+                }
+
+                const input = document.querySelector(`input[data-index="${index}"]`);
+                if (input) {
+                    input.focus();
+                }
+
+                if (gameState.timeLimit) {
+                    const progressBar = input.nextElementSibling;
+                    let width = 100;
+                    progressBar.style.width = `${width}%`;
+                    const interval = 100; // update every 100ms for smoother animation
+                    const decrement = 100 / (gameState.timeLimit * (1000 / interval));
+
+                    gameState.questionTimer = setInterval(() => {
+                        width -= decrement;
+                        progressBar.style.width = `${width}%`;
+                        if (width <= 0) {
+                            clearInterval(gameState.questionTimer);
+                            handleTimeUp(index);
+                        }
+                    }, interval);
+                }
+            }
+
+            function handleTimeUp(index) {
+                const input = document.querySelector(`input[data-index="${index}"]`);
+                if (input && !input.readOnly) {
+                    input.classList.add('incorrect');
+                    input.readOnly = true;
+                    gameState.answers[index] = 'time_up';
+                    const card = input.closest('.card');
+                    card.classList.add('answered');
+                    updateProgress();
+                    gameState.currentIndex++;
+                    saveState();
+                    focusQuestion(gameState.currentIndex);
+                }
+            }
+
+            function updateProgress() {
+                const answeredCount = gameState.answers.filter(a => a !== null).length;
+                const percentage = (answeredCount / gameState.questions.length) * 100;
+                const progressBar = document.getElementById('overall-progress-bar');
+                progressBar.style.width = `${percentage}%`;
+
+                const scoreElement = document.getElementById('game-score');
+                scoreElement.textContent = `Score: ${gameState.score} / ${answeredCount}`;
+            }
+
+            function startSessionTimer() {
+                const timerElement = document.getElementById('session-timer');
+                gameState.sessionTimer = setInterval(() => {
+                    const now = new Date();
+                    const elapsed = Math.floor((now - gameState.startTime) / 1000);
+                    const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                    const seconds = String(elapsed % 60).padStart(2, '0');
+                    timerElement.textContent = `${minutes}:${seconds}`;
+                }, 1000);
+            }
+
+                        function handleAnswer(e) {
+
+                            console.log('handleAnswer called');
+
+                            if (e.key === 'Enter' || e.key === 'Tab') {
+
+                                e.preventDefault(); // Prevent default Tab behavior
+
+                                if (gameState.questionTimer) {
+
+                                    clearInterval(gameState.questionTimer);
+
+                                }
+
+                                const input = e.target;
+
+                                const index = parseInt(input.dataset.index);
+
+                                const answer = parseInt(input.value);
+
+                                const isCorrect = answer === gameState.questions[index].answer;
+
+            
+
+                                if (isCorrect) {
+
+                                    console.log('Correct answer');
+
+                                    input.classList.add('correct');
+
+                                    gameState.score++;
+
+                                    playSuccessSound();
+
+                                } else {
+
+                                    input.classList.add('incorrect');
+
+                                    setTimeout(() => {
+
+                                        input.classList.remove('incorrect');
+
+                                        input.value = '';
+
+                                    }, 500);
+
+                                    return; // Don't move to next question
+
+                                }
+
+            
+
+                                input.readOnly = true;
+
+                                gameState.answers[index] = answer;
+
+                                const card = input.closest('.card');
+
+                                card.classList.add('answered');
+
+                                updateProgress();
+
+                                gameState.currentIndex++;
+
+                                saveState();
+
+                                console.log('Calling focusQuestion with index:', gameState.currentIndex);
+
+                                focusQuestion(gameState.currentIndex);
+
+                            }
+
+                        }
+
+            
+
+                        document.getElementById('question-grid').addEventListener('keydown', handleAnswer);
+
+            
+
+                        function endGame() {
+
+                            console.log('endGame called');
+
+                            clearInterval(gameState.sessionTimer);
+
+                            const endTime = new Date();
+
+                            const totalTime = Math.floor((endTime - gameState.startTime) / 1000);
+
+                            const percentage = Math.round((gameState.score / gameState.questions.length) * 100);
+
+            
+
+                            const minutes = String(Math.floor(totalTime / 60)).padStart(2, '0');
+
+                            const seconds = String(totalTime % 60).padStart(2, '0');
+
+            
+
+                            document.getElementById('summary-message').textContent = `You finished in ${minutes}:${seconds} with ${percentage}% correct.`
+
+                            document.getElementById('game-summary').style.display = 'block';
+
+            
+
+                            if (percentage === 100) {
+
+                                triggerConfetti();
+
+                            }
+
+            
+
+                            saveGameToHistory(totalTime, percentage);
+
+                            clearState();
+
+                        }
+
+            
+
+                        function playSuccessSound() {
+                            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                            if (!audioContext) return;
+
+                            const oscillator = audioContext.createOscillator();
+                            const gainNode = audioContext.createGain();
+
+                            oscillator.connect(gainNode);
+                            gainNode.connect(audioContext.destination);
+
+                            const baseFrequency = 150 + Math.random() * 50; // Randomize frequency for variation
+                            const duration = 0.05 + Math.random() * 0.05; // Randomize duration for variation
+
+                            oscillator.type = 'sine';
+                            oscillator.frequency.setValueAtTime(baseFrequency, audioContext.currentTime);
+                            gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+                            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+
+                            oscillator.start(audioContext.currentTime);
+                            oscillator.stop(audioContext.currentTime + duration);
+                        }
+
+            
+
+                        function saveGameToHistory(time, percentage) {
+
+                            const history = JSON.parse(localStorage.getItem('mathGameHistory')) || [];
+
+                            const gameData = {
+
+                                id: Date.now(),
+
+                                date: new Date().toLocaleDateString(),
+
+                                category: `${setup.operation.value} - ${setup.subCategory.value}`,
+
+                                time: `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`,
+
+                                percentage: percentage,
+
+                            };
+
+                            history.unshift(gameData);
+
+                            if (history.length > 30) {
+
+                                history.pop();
+
+                            }
+
+                            localStorage.setItem('mathGameHistory', JSON.stringify(history));
+
+                        }
+
+            
+
+                        function saveState() {
+
+                            sessionStorage.setItem('mathGameState', JSON.stringify(gameState));
+
+                        }
+
+            
+
+                        function clearState() {
+
+                            sessionStorage.removeItem('mathGameState');
+
+                        }
+
+            
+
+                        function restoreState() {
+
+                            const savedState = sessionStorage.getItem('mathGameState');
+
+                            if (savedState) {
+
+                                gameState = JSON.parse(savedState);
+
+                                gameState.startTime = new Date(gameState.startTime);
+
+                                
+
+                                document.getElementById('question-grid').innerHTML = '';
+
+                                gameState.questions.forEach((q, index) => {
+
+                                    const card = document.createElement('div');
+
+                                    card.className = 'card';
+
+                                    let inputValue = gameState.answers[index];
+
+                                    if (inputValue === 'time_up') {
+
+                                        inputValue = '';
+
+                                    }
+
+                                    card.innerHTML = `
+
+                                        <div class="question">${q.question}</div>
+
+                                        <input type="number" data-index="${index}" value="${inputValue || ''}">
+
+                                        <div class="progress-bar"></div>
+
+                                    `;
+
+                                    const input = card.querySelector('input');
+
+                                    if (gameState.answers[index] !== null) {
+
+                                        input.readOnly = true;
+
+                                        if (gameState.answers[index] === q.answer) {
+
+                                            input.classList.add('correct');
+
+                                        } else if (gameState.answers[index] === 'time_up') {
+
+                                            input.classList.add('incorrect');
+
+                                        }
+
+                                    }
+
+                                    document.getElementById('question-grid').appendChild(card);
+
+                                });
+
+            
+
+                                startSessionTimer();
+
+                                focusQuestion(gameState.currentIndex);
+
+                                showView('game');
+
+                            }
+
+                        }
+
+            
+
+                        function triggerConfetti() {
+
+                            const confettiContainer = document.body;
+
+                            for (let i = 0; i < 100; i++) {
+
+                                const confetti = document.createElement('div');
+
+                                confetti.className = 'confetti';
+
+                                confetti.style.left = `${Math.random() * 100}vw`;
+
+                                confetti.style.animationDuration = `${Math.random() * 2 + 3}s`;
+
+                                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+
+                                confettiContainer.appendChild(confetti);
+
+                                setTimeout(() => {
+
+                                    confetti.remove();
+
+                                }, 5000);
+
+                            }
+
+                        }
+
+            
+
+                        function loadHistory() {
+
+                            const historyList = document.getElementById('history-list');
+
+                            const history = JSON.parse(localStorage.getItem('mathGameHistory')) || [];
+
+                            historyList.innerHTML = '';
+
+                            if (history.length === 0) {
+
+                                historyList.innerHTML = '<li>No games played yet.</li>';
+
+                                return;
+
+                            }
+
+                            history.forEach(game => {
+
+                                const li = document.createElement('li');
+
+                                li.innerHTML = `
+
+                                    <span>${game.date} - ${game.category}</span>
+
+                                    <span>${game.time} - ${game.percentage}%</span>
+
+                                `;
+
+                                historyList.appendChild(li);
+
+                            });
+
+                        }
+
+            
+
+                        buttons.startGame.addEventListener('click', startGame);
+
+            
+
+            
+
+                        buttons.historyLink.addEventListener('click', (e) => {
+
+                            e.preventDefault();
+
+                            showView('history');
+
+                            loadHistory();
+
+                        });
+
+            
+
+                        buttons.playAgain.addEventListener('click', () => {
+
+                            showView('setup');
+
+                        });
+
+            
+
+                        buttons.backToSetup.addEventListener('click', () => {
+
+                            showView('setup');
+
+                        });
+
+            
+
+                        buttons.quitGame.addEventListener('click', () => {
+
+                            clearInterval(gameState.sessionTimer);
+
+                            clearInterval(gameState.questionTimer);
+
+                            clearState();
+
+                            showView('setup');
+
+                        });
+
+            
+
+                        // Initial setup
+
+                        updateSubCategories();
+
+                        restoreState();
+
+                        if (!sessionStorage.getItem('mathGameState')) {
+
+                            showView('setup');
+
+                        }
+        });
+        
+    </script>
+
+</body>
+</html>
